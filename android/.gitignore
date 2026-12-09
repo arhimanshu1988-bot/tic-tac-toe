@@ -1,0 +1,14 @@
+# Keystore and local Android SDK path — NEVER commit these
+key.properties
+local.properties
+*.keystore
+*.jks
+
+# Android build artifacts
+.gradle/
+app/build/
+build/
+
+# IDE
+.idea/
+*.iml

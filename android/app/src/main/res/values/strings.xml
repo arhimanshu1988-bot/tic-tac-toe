@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Tic Tac Toe</string>
+
+    <!--
+        IMPORTANT: Replace these TEST IDs with your REAL AdMob IDs from https://admob.google.com
+        Steps:
+          1. Go to AdMob → Apps → Add App → Android → Enter "Tic Tac Toe"
+          2. Copy the App ID (format: ca-app-pub-2069674773664250~XXXXXXXXXX) → replace admob_app_id
+          3. Create a Banner ad unit → copy the unit ID → replace banner_ad_unit_id
+          4. Create an Interstitial ad unit → copy the unit ID → replace interstitial_ad_unit_id
+        Also update android:value in AndroidManifest.xml meta-data to match.
+    -->
+
+    <!-- Test App ID — replace with ca-app-pub-2069674773664250~XXXXXXXXXX -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+
+    <!-- Test Banner Unit ID — replace with real -->
+    <string name="banner_ad_unit_id">ca-app-pub-3940256099942544/6300978111</string>
+
+    <!-- Test Interstitial Unit ID — replace with real -->
+    <string name="interstitial_ad_unit_id">ca-app-pub-3940256099942544/1033173712</string>
+</resources>

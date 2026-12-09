@@ -1,2 +1,15 @@
 node_modules/
 .playwright-cli/
+
+# Android secrets — NEVER commit
+android/key.properties
+android/local.properties
+android/release.keystore
+android/*.keystore
+android/*.jks
+
+# Android build artifacts
+android/.gradle/
+android/app/build/
+android/build/
+

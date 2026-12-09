@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tic Tac Toe</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  font-family: 'Caveat', cursive;
+  color: #2c2a26;
+  background-color: #f5f0e8;
+  background-image: repeating-linear-gradient(
+    transparent 0px, transparent 27px,
+    rgba(130,165,210,0.35) 27px, rgba(130,165,210,0.35) 28px
+  );
+}
+
+/* Red margin line */
+body::before {
+  content: '';
+  position: fixed;
+  left: 52px; top: 0; bottom: 0;
+  width: 2px;
+  background: rgba(220,80,80,0.35);
+}
+
+h1 {
+  font-size: 2.6rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+
+.sub {
+  font-size: 1.1rem;
+  color: #888;
+  margin-bottom: 20px;
+}
+
+canvas {
+  display: block;
+  cursor: pointer;
+  max-width: min(90vw, 340px);
+  height: auto;
+  filter: drop-shadow(2px 3px 8px rgba(0,0,0,0.12));
+}
+
+.status {
+  font-size: 1.9rem;
+  font-weight: 600;
+  min-height: 2.6rem;
+  margin: 14px 0 10px;
+  text-align: center;
+}
+
+.scores {
+  display: flex;
+  gap: 36px;
+  margin-bottom: 18px;
+}
+
+.score-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.score-box label { font-size: 1rem; color: #999; }
+.score-box span   { font-size: 2rem; font-weight: 700; }
+.score-box span.x { color: #2c4a9b; }
+.score-box span.o { color: #9b2335; }
+.score-box span.d { color: #888; }
+
+.btns { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+button {
+  font-family: 'Caveat', cursive;
+  font-size: 1.35rem;
+  font-weight: 600;
+  background: none;
+  border: 2px solid #2c2a26;
+  border-radius: 7px;
+  padding: 6px 28px;
+  cursor: pointer;
+  color: #2c2a26;
+  transition: transform 0.1s, background 0.15s;
+}
+button:hover { background: rgba(44,42,38,0.08); transform: translateY(-1px); }
+button:active { transform: translateY(1px); }
+button.secondary { border-color: #aaa; color: #666; font-size: 1.1rem; }
+button.secondary.on { border-color: #2c2a26; color: #2c2a26; }
+</style>
+</head>
+<body>
+<h1>Tic Tac Toe</h1>
+<p class="sub">pencil &amp; paper edition</p>
+
+<canvas id="c" width="320" height="320"></canvas>
+<div class="status" id="status">X's turn</div>
+
+<div class="scores">
+  <div class="score-box"><label>X</label><span id="sx" class="x">0</span></div>
+  <div class="score-box"><label>draw</label><span id="sd" class="d">0</span></div>
+  <div class="score-box"><label>O</label><span id="so" class="o">0</span></div>
+</div>
+
+<div class="btns">
+  <button onclick="newGame()">✏ New Game</button>
+  <button class="secondary" id="modeBtn" onclick="toggleMode()">vs Computer: OFF</button>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 320, PAD = 40, CELL = (W - PAD*2) / 3;
+
+// grid line x/y positions
+const gx1 = PAD + CELL, gx2 = PAD + CELL*2;
+const gy1 = PAD + CELL, gy2 = PAD + CELL*2;
+
+// ── ROUGH DRAWING ─────────────────────────────────────────────────────────────
+
+function rnd(n) { return (Math.random() - 0.5) * n; }
+
+function genSeg(x1, y1, x2, y2, j = 3) {
+  return {
+    x1: x1 + rnd(j), y1: y1 + rnd(j),
+    cpx: (x1+x2)/2 + rnd(j*2), cpy: (y1+y2)/2 + rnd(j*2),
+    x2: x2 + rnd(j), y2: y2 + rnd(j)
+  };
+}
+
+function drawSeg(s) {
+  ctx.beginPath();
+  ctx.moveTo(s.x1, s.y1);
+  ctx.quadraticCurveTo(s.cpx, s.cpy, s.x2, s.y2);
+  ctx.stroke();
+}
+
+// Rough circle as a smooth polygon with jittered radii
+function genCirclePts(cx, cy, r, n = 11) {
+  return Array.from({length: n}, (_, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    const rr = r + rnd(r * 0.14);
+    return { x: cx + Math.cos(a)*rr, y: cy + Math.sin(a)*rr };
+  });
+}
+
+function drawCirclePts(pts) {
+  const n = pts.length;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i+1) % n];
+    const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+    if (i === 0) ctx.moveTo(mx, my);
+    ctx.quadraticCurveTo(a.x, a.y, mx, my);
+  }
+  ctx.closePath();
+  ctx.stroke();
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+
+let board = Array(9).fill(null);
+let marks = Array(9).fill(null);  // pre-generated draw data per cell
+let grid  = null;                 // pre-generated grid segments
+let cur   = 'X';
+let over  = false;
+let winSegs = null;
+let scores = { X:0, O:0, D:0 };
+let vsComp = false;
+let hov = -1;
+
+// ── MARK GENERATION ───────────────────────────────────────────────────────────
+
+function cellCtr(i) {
+  return {
+    x: PAD + (i%3 + 0.5) * CELL,
+    y: PAD + (Math.floor(i/3) + 0.5) * CELL
+  };
+}
+
+function genMark(type, cx, cy) {
+  const h = CELL * 0.3;
+  if (type === 'X') {
+    return {
+      type: 'X',
+      segs: [
+        genSeg(cx-h, cy-h, cx+h, cy+h, 4),
+        genSeg(cx-h*0.9, cy-h*0.9, cx+h*0.9, cy+h*0.9, 2),
+        genSeg(cx+h, cy-h, cx-h, cy+h, 4),
+        genSeg(cx+h*0.9, cy-h*0.9, cx-h*0.9, cy+h*0.9, 2),
+      ]
+    };
+  }
+  const r = CELL * 0.3;
+  return {
+    type: 'O',
+    circles: [
+      genCirclePts(cx, cy, r),
+      genCirclePts(cx + rnd(2), cy + rnd(2), r + rnd(2))
+    ]
+  };
+}
+
+function genGrid() {
+  const lines = (x1,y1,x2,y2) => [genSeg(x1,y1,x2,y2), genSeg(x1,y1,x2,y2,1)];
+  grid = [
+    ...lines(gx1, PAD-4, gx1, W-PAD+4),
+    ...lines(gx2, PAD-4, gx2, W-PAD+4),
+    ...lines(PAD-4, gy1, W-PAD+4, gy1),
+    ...lines(PAD-4, gy2, W-PAD+4, gy2),
+  ];
+}
+
+function genWinLine(cells) {
+  const c0 = cellCtr(cells[0]), c2 = cellCtr(cells[2]);
+  const dx = c2.x-c0.x, dy = c2.y-c0.y;
+  const len = Math.sqrt(dx*dx+dy*dy), ext = 22;
+  const nx = dx/len, ny = dy/len;
+  const x1=c0.x-nx*ext, y1=c0.y-ny*ext, x2=c2.x+nx*ext, y2=c2.y+ny*ext;
+  return [genSeg(x1,y1,x2,y2,3), genSeg(x1,y1,x2,y2,2)];
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+
+function draw() {
+  ctx.clearRect(0, 0, W, W);
+
+  // Grid
+  ctx.save();
+  ctx.strokeStyle = '#2c2a26';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.75;
+  grid.forEach(drawSeg);
+  ctx.restore();
+
+  // Hover ghost
+  if (!over && hov >= 0 && !board[hov]) {
+    const { x, y } = cellCtr(hov);
+    const h = CELL * 0.3;
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.18;
+    if (cur === 'X') {
+      ctx.strokeStyle = '#2c4a9b';
+      ctx.beginPath(); ctx.moveTo(x-h,y-h); ctx.lineTo(x+h,y+h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x+h,y-h); ctx.lineTo(x-h,y+h); ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#9b2335';
+      ctx.beginPath(); ctx.arc(x, y, CELL*0.3, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Marks
+  for (let i = 0; i < 9; i++) {
+    if (!marks[i]) continue;
+    const m = marks[i];
+    ctx.save();
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.9;
+    if (m.type === 'X') {
+      ctx.strokeStyle = '#2c4a9b';
+      m.segs.forEach(drawSeg);
+    } else {
+      ctx.strokeStyle = '#9b2335';
+      m.circles.forEach(drawCirclePts);
+    }
+    ctx.restore();
+  }
+
+  // Win line
+  if (winSegs) {
+    ctx.save();
+    ctx.strokeStyle = '#e67e22';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.65;
+    winSegs.forEach(drawSeg);
+    ctx.restore();
+  }
+}
+
+// ── GAME LOGIC ────────────────────────────────────────────────────────────────
+
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function checkWin(b) {
+  for (const [a,c,d] of WINS)
+    if (b[a] && b[a]===b[c] && b[a]===b[d]) return { w: b[a], cells:[a,c,d] };
+  if (b.every(v=>v)) return { w: 'draw', cells: null };
+  return null;
+}
+
+function minimax(b, maxing) {
+  const r = checkWin(b);
+  if (r) return r.w==='O' ? 10 : r.w==='X' ? -10 : 0;
+  const vals = [];
+  b.forEach((v,i) => {
+    if (v) return;
+    const nb=[...b]; nb[i]=maxing?'O':'X';
+    vals.push(minimax(nb,!maxing));
+  });
+  return maxing ? Math.max(...vals) : Math.min(...vals);
+}
+
+function bestMove(b) {
+  let best=-Infinity, mv=-1;
+  b.forEach((v,i) => {
+    if (v) return;
+    const nb=[...b]; nb[i]='O';
+    const s=minimax(nb,false);
+    if (s>best) { best=s; mv=i; }
+  });
+  return mv;
+}
+
+function notifyGameOver() {
+  // Notify native Android app to potentially show interstitial ad
+  if (window.TicTacToeApp) {
+    setTimeout(() => window.TicTacToeApp.onGameOver(), 1500);
+  }
+}
+
+function play(i) {
+  if (over || board[i]) return;
+  board[i] = cur;
+  const { x, y } = cellCtr(i);
+  marks[i] = genMark(cur, x, y);
+
+  const r = checkWin(board);
+  if (r) {
+    over = true;
+    if (r.w === 'draw') {
+      scores.D++;
+      setStatus('Draw! 🤷');
+    } else {
+      scores[r.w]++;
+      winSegs = genWinLine(r.cells);
+      setStatus(r.w + ' wins! 🎉');
+    }
+    updateScores();
+    notifyGameOver();
+  } else {
+    cur = cur === 'X' ? 'O' : 'X';
+    setStatus(cur + "'s turn");
+    if (vsComp && cur === 'O') setTimeout(aiMove, 380);
+  }
+  draw();
+}
+
+function aiMove() {
+  if (!over) play(bestMove(board));
+}
+
+// ── UI ────────────────────────────────────────────────────────────────────────
+
+function setStatus(t) { document.getElementById('status').textContent = t; }
+
+function updateScores() {
+  document.getElementById('sx').textContent = scores.X;
+  document.getElementById('so').textContent = scores.O;
+  document.getElementById('sd').textContent = scores.D;
+}
+
+function newGame() {
+  board = Array(9).fill(null);
+  marks = Array(9).fill(null);
+  cur = 'X'; over = false; winSegs = null;
+  genGrid();
+  setStatus("X's turn");
+  draw();
+  if (vsComp && cur === 'O') setTimeout(aiMove, 380);
+}
+
+function toggleMode() {
+  vsComp = !vsComp;
+  const btn = document.getElementById('modeBtn');
+  btn.textContent = 'vs Computer: ' + (vsComp ? 'ON' : 'OFF');
+  btn.classList.toggle('on', vsComp);
+  newGame();
+}
+
+// ── INPUT ─────────────────────────────────────────────────────────────────────
+
+function cellAt(px, py) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = W / rect.width, sy = W / rect.height;
+  const x = (px - rect.left) * sx, y = (py - rect.top) * sy;
+  const col = Math.floor((x - PAD) / CELL);
+  const row = Math.floor((y - PAD) / CELL);
+  return (col>=0&&col<3&&row>=0&&row<3) ? row*3+col : -1;
+}
+
+canvas.addEventListener('click',  e => play(cellAt(e.clientX, e.clientY)));
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  play(cellAt(e.touches[0].clientX, e.touches[0].clientY));
+}, { passive:false });
+canvas.addEventListener('mousemove', e => {
+  const i = cellAt(e.clientX, e.clientY);
+  if (i !== hov) { hov = i; draw(); }
+});
+canvas.addEventListener('mouseleave', () => { hov = -1; draw(); });
+
+// ── START ─────────────────────────────────────────────────────────────────────
+newGame();
+</script>
+</body>
+</html>
