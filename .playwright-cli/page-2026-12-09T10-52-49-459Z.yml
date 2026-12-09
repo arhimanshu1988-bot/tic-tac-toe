@@ -1,0 +1,18 @@
+- generic [active] [ref=e1]:
+  - heading "Tic Tac Toe" [level=1] [ref=e2]
+  - paragraph [ref=e3]: pencil & paper edition
+  - generic [ref=e4] [cursor=pointer]
+  - generic [ref=e5]: X's turn
+  - generic [ref=e6]:
+    - generic [ref=e7]:
+      - generic [ref=e8]: X
+      - generic [ref=e9]: "0"
+    - generic [ref=e10]:
+      - generic [ref=e11]: draw
+      - generic [ref=e12]: "0"
+    - generic [ref=e13]:
+      - generic [ref=e14]: O
+      - generic [ref=e15]: "0"
+  - generic [ref=e16]:
+    - button "✏ New Game" [ref=e17] [cursor=pointer]
+    - 'button "vs Computer: OFF" [ref=e18] [cursor=pointer]'
